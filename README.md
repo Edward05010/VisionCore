@@ -1,5 +1,7 @@
 # VisionCore
 
+**▶ Live preview:** not published yet — run locally (see below).
+
 <p align="left">
   <b>A modular real-time computer vision platform built for developers.</b>
   <br>
