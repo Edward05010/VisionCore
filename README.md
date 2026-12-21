@@ -1,133 +1,132 @@
 # VisionCore
 
-**▶ Live preview:** not published yet — run locally (see below).
+**A modular real-time computer vision platform built for developers.**
+Build once. See everything.
 
-<p align="left">
-  <b>A modular real-time computer vision platform built for developers.</b>
-  <br>
-  Build once. See everything.
-</p>
+![VisionCore dashboard](docs/dashboard.png)
 
 ---
 
 ## Problem Statement
 
-Computer vision has advanced rapidly, but building applications around it remains unnecessarily repetitive. Every new project typically starts from scratch connecting camera streams, performing object detection, tracking objects, counting events, exposing APIs, and managing different computer vision models.
+Computer vision has advanced rapidly, but building applications around it is still repetitive. Every new project starts from scratch: connecting camera streams, running object detection, tracking objects, counting events, exposing APIs, and managing models.
 
-Most existing projects are built as isolated demonstrations for a single purpose rather than reusable systems that developers can extend.
-
-VisionCore aims to solve this by providing a unified, modular platform where common computer vision capabilities are available through a single architecture.
-
----
+Most existing projects are single-purpose demos rather than reusable systems that developers can extend. VisionCore provides one modular platform where common vision capabilities share a single architecture.
 
 ## Vision
 
-VisionCore is not an object detection project.
-
-It is a computer vision platform designed to make developing vision-powered applications faster, cleaner, and more scalable.
-
-The platform is being designed around independent modules that work together through a common processing pipeline. As new capabilities are introduced, they can be integrated without redesigning the entire system.
+VisionCore is not an object detection project. It is a platform built from independent modules connected by a common processing pipeline, so new capabilities can be added without redesigning the system.
 
 ```
-Video Source
-      │
-      ▼
-Object Detection
-      ▼
-Object Tracking
-      ▼
-Analytics
-      ▼
-Output
+Video Source -> Detection -> Tracking -> Analytics -> Output
 ```
 
-This approach allows VisionCore to evolve from a simple detection engine into a complete vision ecosystem.
+---
+
+## What works today (v1)
+
+- Real-time object detection (YOLOv8)
+- Multi-object tracking with persistent IDs (ByteTrack)
+- Live line-crossing counter (IN / OUT)
+- Multiple video sources: webcam, video file, RTSP stream
+- REST API (FastAPI) with a live MJPEG video stream
+- React dashboard: live video, counts, FPS, detection list, source switching
+
+## Tech stack
+
+- **Backend:** Python, FastAPI
+- **Computer vision:** OpenCV, Ultralytics YOLO, ByteTrack
+- **Frontend:** React, Vite, Tailwind CSS
 
 ---
 
-## Version 1 Objectives
+## How to run
 
-The first release focuses on building a strong and reliable foundation.
+You need [Python 3.10+](https://www.python.org/downloads/) and [Node.js (LTS)](https://nodejs.org/).
 
-Core modules include:
+### 1. Get the code
 
-- Real-time Object Detection
-- Multi-Object Tracking
-- Live Object Counting
-- Support for Multiple Video Sources
+```bash
+git clone https://github.com/Edward05010/VisionCore.git
+cd VisionCore
+```
 
-The emphasis is on clean architecture, modularity, and extensibility rather than feature quantity.
+### 2. Backend (Terminal 1)
 
----
+```bash
+cd VisionCore/backend
+python -m venv .venv
+.venv\Scripts\activate          # Windows (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+uvicorn app.main:app
+```
 
-## Future Scope
+Wait for `Application startup complete`. The first run downloads the YOLO model automatically.
 
-VisionCore is intended to grow beyond detection into a complete vision platform.
+### 3. Frontend (Terminal 2)
 
-Planned modules include:
+```bash
+cd VisionCore/frontend
+npm install
+npm run dev
+```
 
-- Zone Detection
-- Heatmaps
-- OCR
-- Face Recognition
-- Pose Estimation
-- Gesture Recognition
-- Custom Model Integration
-- REST API
-- Python SDK
-- Cloud Deployment
-- Performance Benchmarking
+### 4. Open the dashboard
 
-Each module will integrate into the existing pipeline without affecting other components.
+Go to **http://localhost:5173** (use `localhost`, not `127.0.0.1`).
 
----
-
-## Design Principles
-
-VisionCore is being built around a few core principles:
-
-- Modular by Design
-- Framework Independent
-- API First
-- Stream Agnostic
-- Easy to Extend
-- Production-Oriented
-- Open Source
+To stop, close the browser tab first, then press `Ctrl+C` in both terminals.
 
 ---
 
-## Technology Stack
+## Using the dashboard
 
-### Backend
-- Python
-- FastAPI
+- **Start / Stop** turns the video pipeline on and off.
+- **Use webcam** switches to your camera.
+- **Source box**: paste a video file path (for example `C:\Videos\walk.mp4`) or an RTSP URL, then click **Use**.
+- IN / OUT counts people crossing the red line in the middle of the frame.
 
-### Computer Vision
-- OpenCV
-- Ultralytics YOLO
-- ByteTrack / BoT-SORT
+## API endpoints
 
-### Frontend
-- React
-- Tailwind CSS
+| Endpoint | What it does |
+|---|---|
+| `GET /video` | Live annotated video stream |
+| `GET /stats` | Counts, FPS and current detections as JSON |
+| `POST /start`, `POST /stop` | Start or stop the pipeline |
+| `POST /source` | Switch video source |
+| `GET /docs` | Interactive API docs |
 
-### Infrastructure
-- Docker
-- Git
-- GitHub Actions *(planned)*
+## Project structure
+
+```
+VisionCore/
+  backend/
+    app/        FastAPI server (API + background service)
+    vision/     Core pipeline: sources, detector, counter, draw, pipeline
+  frontend/     React dashboard
+  docs/         Screenshots
+```
+
+The `vision/` package has no web dependencies. Any stage with `update(detections, frame_shape)` and `draw(frame)` can be added to the pipeline.
+
+## Configuration
+
+Settings live at the top of `backend/app/service.py`: `MODEL`, `CONFIDENCE`, `IMAGE_SIZE` and `COUNT_LABELS`. Tracker settings are in `backend/bytetrack_custom.yaml`.
+
+## Performance note
+
+On a CPU-only laptop, the nano model runs at about 10 FPS. It will run much faster on a machine with an NVIDIA GPU, and the detector is swappable, so larger models can be used there.
 
 ---
 
-## Project Status
+## Roadmap
 
-🚧 VisionCore is currently in active development.
+Zone detection, heatmaps, OCR, face recognition, pose estimation, gesture recognition, custom model integration, Python SDK, Docker, cloud deployment, and performance benchmarking.
 
-The project is being built incrementally with a strong focus on software architecture, maintainability, and developer experience.
+## Status
 
-Every feature is designed as an independent module to ensure long-term scalability.
-
----
+In active development. v1 is complete and working.
 
 ## License
 
-This project will be released under the MIT License.
+Not yet decided. Ultralytics YOLO is licensed under AGPL-3.0, which affects which license VisionCore can use.
