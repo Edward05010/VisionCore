@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+*.pt
+.env
+yolov8n_openvino_model/
