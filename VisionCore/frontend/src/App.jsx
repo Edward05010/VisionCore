@@ -1,183 +1,116 @@
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
+import { useVisionStats } from "./hooks/useVisionStats";
+import StatusPill from "./components/StatusPill";
+import VideoPanel from "./components/VideoPanel";
+import CounterCard from "./components/CounterCard";
+import ControlBar from "./components/ControlBar";
+import SourcePicker from "./components/SourcePicker";
+import DetectionList from "./components/DetectionList";
+import EventLog from "./components/EventLog";
+import SystemStatus from "./components/SystemStatus";
 
-const API = "http://127.0.0.1:8000";
+const NO_DETECTIONS = [];
+
+function Logo() {
+  return (
+    <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
+      <rect width="32" height="32" rx="8" className="fill-signal" />
+      <circle cx="16" cy="16" r="8.5" fill="none" strokeWidth="2.5" className="stroke-page" />
+      <circle cx="16" cy="16" r="3.2" className="fill-page" />
+    </svg>
+  );
+}
 
 export default function App() {
-  const [stats, setStats] = useState(null);
-  const [online, setOnline] = useState(false);
-  const [videoKey, setVideoKey] = useState(0);
-  const [sourceInput, setSourceInput] = useState("");
+  const { stats, online, loading, lastUpdate, events, videoKey, control, changeSource, clearEvents } =
+    useVisionStats();
 
-  // ask the backend for fresh numbers twice a second
-  useEffect(() => {
-    let alive = true;
-    const poll = async () => {
-      try {
-        const res = await fetch(`${API}/stats`);
-        const data = await res.json();
-        if (alive) {
-          setStats(data);
-          setOnline(true);
-        }
-      } catch {
-        if (alive) setOnline(false);
-      }
-    };
-    poll();
-    const timer = setInterval(poll, 500);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, []);
+  const running = Boolean(stats?.running);
+  const detections = stats?.detections ?? NO_DETECTIONS;
+  const people = detections.filter((d) => d.label === "person").length;
+  // in_zone only exists when the backend has the zone module
+  const hasZone = typeof stats?.in_zone === "number";
 
-  const control = async (action) => {
-    try {
-      await fetch(`${API}/${action}`, { method: "POST" });
-      // reconnect the video stream after a restart
-      if (action === "start") setTimeout(() => setVideoKey((k) => k + 1), 1500);
-    } catch {
-      /* backend offline, status badge already shows it */
-    }
-  };
-
-  const changeSource = async (value) => {
-    if (!value.trim()) return;
-    try {
-      await fetch(`${API}/source`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source: value }),
-      });
-      setTimeout(() => setVideoKey((k) => k + 1), 1500);
-    } catch {
-      /* backend offline, status badge already shows it */
-    }
-  };
-
-  const running = stats?.running;
+  const start = useCallback(() => control("start"), [control]);
+  const stop = useCallback(() => control("stop"), [control]);
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100 p-6">
-      <header className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold">VisionCore</h1>
-          <p className="text-neutral-400 text-sm">Build once. See everything.</p>
+    <div className="min-h-screen bg-page pb-24 text-ink lg:pb-0">
+      <a
+        href="#live"
+        className="sr-only rounded-lg bg-signal px-4 py-2 font-medium text-page focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-30"
+      >
+        Skip to live video
+      </a>
+
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Logo />
+            <h1 className="text-base font-semibold tracking-tight">VisionCore</h1>
+            <span className="hidden text-sm text-muted sm:inline">Build once. See everything.</span>
+          </div>
+          <StatusPill online={online} running={running} />
         </div>
-        <span
-          className={`px-3 py-1 rounded-full text-sm ${
-            !online
-              ? "bg-red-900 text-red-200"
-              : running
-              ? "bg-green-900 text-green-200"
-              : "bg-yellow-900 text-yellow-200"
-          }`}
-        >
-          {!online ? "Backend offline" : running ? "Live" : "Stopped"}
-        </span>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* video */}
-        <div className="lg:col-span-2 bg-neutral-900 rounded-xl overflow-hidden aspect-video flex items-center justify-center">
-          {online && running ? (
-            <img
-              key={videoKey}
-              src={`${API}/video`}
-              alt="Live feed"
-              className="w-full h-full object-contain"
+      <main className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6 lg:py-6">
+        {/* left column on desktop; on phones the children are ordered individually */}
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+          <div id="live" tabIndex={-1} className="max-lg:order-1">
+            <VideoPanel
+              loading={loading}
+              online={online}
+              running={running}
+              videoKey={videoKey}
+              source={stats?.source}
+              fps={stats?.fps ?? 0}
+              onStart={start}
             />
-          ) : (
-            <p className="text-neutral-500">
-              {online ? "Camera stopped" : "Start the backend server"}
-            </p>
-          )}
+          </div>
+
+          <div className="contents lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+            <div className="max-lg:order-4">
+              <DetectionList detections={detections} />
+            </div>
+            <div className="max-lg:order-5">
+              <EventLog events={events} onClear={clearEvents} />
+            </div>
+          </div>
         </div>
 
-        {/* side panel */}
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-neutral-900 rounded-xl p-4">
-              <p className="text-neutral-400 text-sm">IN</p>
-              <p className="text-4xl font-bold text-green-400">{stats?.in ?? 0}</p>
-            </div>
-            <div className="bg-neutral-900 rounded-xl p-4">
-              <p className="text-neutral-400 text-sm">OUT</p>
-              <p className="text-4xl font-bold text-red-400">{stats?.out ?? 0}</p>
-            </div>
+        {/* right column on desktop */}
+        <div className="contents lg:flex lg:flex-col lg:gap-6">
+          <div role="group" aria-label="Counts" className="grid grid-cols-2 gap-4 max-lg:order-2">
+            <CounterCard label="In" value={stats?.in ?? 0} tone="ok" />
+            <CounterCard label="Out" value={stats?.out ?? 0} tone="warn" />
+            <CounterCard
+              label="People in frame"
+              value={people}
+              tone="signal"
+              wide={!hasZone}
+            />
+            {hasZone && <CounterCard label="In zone" value={stats.in_zone} />}
           </div>
 
-          <div className="bg-neutral-900 rounded-xl p-4 flex justify-between">
-            <span className="text-neutral-400">FPS</span>
-            <span className="font-mono">{stats?.fps ?? 0}</span>
+          <ControlBar online={online} running={running} onStart={start} onStop={stop} />
+
+          <div className="max-lg:order-3">
+            <SourcePicker source={stats?.source} online={online} onSelect={changeSource} />
           </div>
 
-          <div className="bg-neutral-900 rounded-xl p-4 space-y-3">
-            <p className="text-neutral-400 text-sm">
-              Source:{" "}
-              <span className="font-mono text-neutral-200">
-                {stats?.source ?? "-"}
-              </span>
-            </p>
-            <button
-              onClick={() => changeSource("0")}
-              className="w-full bg-neutral-800 hover:bg-neutral-700 rounded-lg py-2 text-sm"
-            >
-              Use webcam
-            </button>
-            <div className="flex gap-2">
-              <input
-                value={sourceInput}
-                onChange={(e) => setSourceInput(e.target.value)}
-                placeholder="Video file path or RTSP URL"
-                className="flex-1 min-w-0 bg-neutral-800 rounded-lg px-3 py-2 text-sm outline-none"
-              />
-              <button
-                onClick={() => changeSource(sourceInput)}
-                className="bg-blue-700 hover:bg-blue-600 rounded-lg px-4 text-sm"
-              >
-                Use
-              </button>
-            </div>
+          <div className="max-lg:order-6">
+            <SystemStatus
+              online={online}
+              running={running}
+              source={stats?.source}
+              fps={stats?.fps}
+              lastUpdate={lastUpdate}
+              error={stats?.error}
+            />
           </div>
-
-          <div className="flex gap-3">
-            <button
-              onClick={() => control("start")}
-              className="flex-1 bg-green-700 hover:bg-green-600 rounded-lg py-2 font-medium"
-            >
-              Start
-            </button>
-            <button
-              onClick={() => control("stop")}
-              className="flex-1 bg-red-700 hover:bg-red-600 rounded-lg py-2 font-medium"
-            >
-              Stop
-            </button>
-          </div>
-
-          <div className="bg-neutral-900 rounded-xl p-4">
-            <p className="text-neutral-400 text-sm mb-2">
-              Detected now ({stats?.detections?.length ?? 0})
-            </p>
-            <ul className="space-y-1 max-h-48 overflow-auto text-sm font-mono">
-              {(stats?.detections ?? []).map((d, i) => (
-                <li key={i} className="flex justify-between">
-                  <span>
-                    {d.id !== null ? `#${d.id} ` : ""}
-                    {d.label}
-                  </span>
-                  <span className="text-neutral-400">{d.confidence}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {stats?.error && (
-            <p className="text-red-400 text-sm">Error: {stats.error}</p>
-          )}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

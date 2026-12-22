@@ -1,1 +1,67 @@
 @import "tailwindcss";
+
+/* Design tokens. Components use these names, never raw colors. */
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* surfaces */
+  --color-page: #07090d;
+  --color-surface: #0c1017;
+  --color-raised: #131a24;
+  --color-raised-hover: #1a2330;
+
+  /* borders: hairlines for structure, strong for form controls (3:1) */
+  --color-line: #1f2a38;
+  --color-line-strong: #5a6b84;
+
+  /* text */
+  --color-ink: #e8edf4;
+  --color-muted: #8a97a8;
+
+  /* accent and status */
+  --color-signal: #6ea8ff;
+  --color-signal-hover: #8bbaff;
+  --color-ok: #5fd3a0;
+  --color-warn: #f2b35e;
+  --color-danger: #f07178;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+}
+
+/* steady digits so live numbers don't jitter */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* a value that just changed settles into place (opacity + transform only) */
+@keyframes tick {
+  from {
+    opacity: 0.35;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.tick {
+  animation: tick 280ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tick {
+    animation: none;
+  }
+}
